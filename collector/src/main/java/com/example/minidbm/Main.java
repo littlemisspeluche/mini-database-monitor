@@ -1,11 +1,14 @@
 package com.example.minidbm;
 
 import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 
 public class Main {
+    private static final int SAMPLE_SIZE = 5; // console output only: all deltas are computed
+
     public static void main(String[] args) {
         Config config;
         JdbcSettings jdbc;
@@ -22,44 +25,57 @@ public class Main {
         System.out.println(config);
         System.out.println(jdbc);
 
-        try (Connection connection = jdbc.connect();
-                Statement statement = connection.createStatement();
-                ResultSet resultSet = statement.executeQuery("SELECT version()")) {
-            System.out.println("Connected to PostgreSQL");
-            resultSet.next(); // move the cursor to the first row; version() always returns exactly one
-            System.out.println(resultSet.getString("version"));
-            printSample(connection);
+        try (Connection connection = jdbc.connect()) {
+            System.out.println("Connected to PostgreSQL (pg_stat_statements.track = none for this session)");
+            pollForever(connection, config.pollIntervalSeconds());
         } catch (SQLException e) {
             // Never print e.getMessage(): it can contain the host or user name.
+            // Fail fast: no retry or reconnect yet (restart behavior is still open).
             System.err.println("Database error (SQLSTATE " + e.getSQLState() + ")");
             System.exit(1);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt(); // stopped while sleeping: just end
         }
     }
 
-    private static void printSample(Connection connection) throws SQLException {
-        String sql = """
-                SELECT queryid, userid, dbid, toplevel, calls, total_exec_time, query
-                FROM extensions.pg_stat_statements
-                ORDER BY total_exec_time DESC
-                LIMIT 5
-                """;
-        try (Statement statement = connection.createStatement();
-                ResultSet resultSet = statement.executeQuery(sql)) {
-            while (resultSet.next()) {
-                String query = resultSet.getString("query");
-                if (query == null) {
-                    query = "<query text not available>";
-                } else {
-                    query = query.replaceAll("\\s+", " ");
-                    if (query.length() > 60) {
-                        query = query.substring(0, 60) + "...";
-                    }
-                }
-                System.out.printf("queryid=%d userid=%d dbid=%d toplevel=%b calls=%d total=%.1f ms%n    %s%n",
-                        resultSet.getLong("queryid"), resultSet.getLong("userid"),
-                        resultSet.getLong("dbid"), resultSet.getBoolean("toplevel"),
-                        resultSet.getLong("calls"), resultSet.getDouble("total_exec_time"), query);
+    private static void pollForever(Connection connection, int intervalSeconds)
+            throws SQLException, InterruptedException {
+        Map<StatementKey, StatementStats> previous = null;
+        for (int poll = 1; ; poll++) {
+            long startedAt = System.nanoTime();
+            SnapshotReader.Result result = SnapshotReader.read(connection);
+            long tookMs = (System.nanoTime() - startedAt) / 1_000_000;
+            boolean baseline = previous == null;
+            System.out.printf("poll #%d at %s: %d statements, %d skipped (null queryid), read in %d ms%s%n",
+                    poll, Instant.now(), result.statements().size(), result.skippedNullQueryId(), tookMs,
+                    baseline ? " (baseline)" : "");
+
+            Map<StatementKey, StatementDelta> deltas = deltasForPoll(previous, result.statements());
+            if (!baseline) {
+                printActiveSample(deltas);
             }
+            previous = result.statements(); // replaced only after the deltas were computed
+            Thread.sleep(intervalSeconds * 1000L); // fixed delay between polls
+        }
+    }
+
+    /** Deltas for one poll. The first poll has no previous snapshot: it is only a baseline, with no deltas. */
+    static Map<StatementKey, StatementDelta> deltasForPoll(
+            Map<StatementKey, StatementStats> previous, Map<StatementKey, StatementStats> current) {
+        return previous == null ? Map.of() : DeltaCalculator.compute(previous, current);
+    }
+
+    private static void printActiveSample(Map<StatementKey, StatementDelta> deltas) {
+        List<Map.Entry<StatementKey, StatementDelta>> active = deltas.entrySet().stream()
+                .filter(e -> e.getValue().calls() > 0)
+                .sorted((a, b) -> Double.compare(b.getValue().totalExecTimeMs(), a.getValue().totalExecTimeMs()))
+                .toList();
+        System.out.printf("  %d statements active in this interval, top %d by time:%n",
+                active.size(), Math.min(SAMPLE_SIZE, active.size()));
+        for (Map.Entry<StatementKey, StatementDelta> e : active.stream().limit(SAMPLE_SIZE).toList()) {
+            StatementDelta d = e.getValue();
+            System.out.printf("    queryid=%d userid=%d calls=+%d time=+%.1f ms mean=%.2f ms%n",
+                    e.getKey().queryId(), e.getKey().userId(), d.calls(), d.totalExecTimeMs(), d.meanExecTimeMs());
         }
     }
 }

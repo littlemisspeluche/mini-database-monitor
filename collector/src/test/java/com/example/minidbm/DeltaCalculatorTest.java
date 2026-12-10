@@ -97,4 +97,26 @@ class DeltaCalculatorTest {
         assertEquals(150, deltas.get(keyAgain).calls());                      // not 20
         assertEquals(700.0, deltas.get(keyAgain).totalExecTimeMs(), 1e-9);    // not 80
     }
+
+    @Test
+    void missingStatsSince_fallsBackToCounterDecrease() {
+        StatementKey decreased = new StatementKey(10, 5, 1001, true);
+        StatementKey increased = new StatementKey(10, 5, 2002, true);
+        Map<StatementKey, StatementStats> previous = Map.of(
+                decreased, new StatementStats(130, 620.0, null),
+                increased, new StatementStats(50, 200.0, SINCE));
+
+        StatementKey decreasedAgain = new StatementKey(10, 5, 1001, true);
+        StatementKey increasedAgain = new StatementKey(10, 5, 2002, true);
+        Map<StatementKey, StatementStats> current = Map.of(
+                decreasedAgain, new StatementStats(12, 40.0, null),      // no stats_since: the decrease decides
+                increasedAgain, new StatementStats(55, 230.5, null));    // stats_since missing in one snapshot: not compared
+
+        Map<StatementKey, StatementDelta> deltas = DeltaCalculator.compute(previous, current);
+
+        assertEquals(12, deltas.get(decreasedAgain).calls());                  // reset detected by the decrease
+        assertEquals(40.0, deltas.get(decreasedAgain).totalExecTimeMs(), 1e-9);
+        assertEquals(5, deltas.get(increasedAgain).calls());                   // normal delta, no crash
+        assertEquals(30.5, deltas.get(increasedAgain).totalExecTimeMs(), 1e-9);
+    }
 }

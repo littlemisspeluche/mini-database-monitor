@@ -6,7 +6,9 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.Properties;
 import java.util.Set;
 
@@ -80,8 +82,39 @@ public record JdbcSettings(String url, String user, String password) {
         return new JdbcSettings(url, user, password);
     }
 
-    /** Opens a connection. The caller must close it (use try-with-resources). */
+    /**
+     * Opens a connection that pg_stat_statements does not track, so the collector's own queries
+     * (reads now, writes later) never appear in the statistics it reads.
+     * Every connection goes through here, so a future reconnect gets the same setting.
+     * The caller must close it (use try-with-resources).
+     */
     public Connection connect() throws SQLException {
+        Connection connection = open();
+        try {
+            disableOwnTracking(connection);
+        } catch (SQLException | RuntimeException e) {
+            connection.close(); // fail instead of silently collecting with our own queries tracked
+            throw e;
+        }
+        return connection;
+    }
+
+    /**
+     * Session-level only (never global): it dies with this connection.
+     * Statements the driver sent while connecting, before this runs, may still be tracked.
+     */
+    static void disableOwnTracking(Connection connection) throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("SET pg_stat_statements.track = 'none'");
+            try (ResultSet rs = statement.executeQuery("SHOW pg_stat_statements.track")) {
+                if (!rs.next() || !"none".equals(rs.getString(1))) {
+                    throw new SQLException("pg_stat_statements.track was not set to 'none'", "55000");
+                }
+            }
+        }
+    }
+
+    private Connection open() throws SQLException {
         Properties props = new Properties();
         props.setProperty("user", user);
         props.setProperty("password", password);

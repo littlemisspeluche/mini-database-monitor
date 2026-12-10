@@ -9,7 +9,8 @@ public final class DeltaCalculator {
     /**
      * Current minus previous, per statement. If a statement is new, or its counters were reset
      * (stats_since changed, or calls or total time decreased), its previous counters count as zero,
-     * so its delta is its whole current counters.
+     * so its delta is its whole current counters. If stats_since is missing in either snapshot,
+     * only the counter decrease can reveal a reset.
      * Both snapshots must be real: the first poll has no previous snapshot and is handled by the caller.
      * Zero deltas are kept.
      */
@@ -34,7 +35,11 @@ public final class DeltaCalculator {
     }
 
     private static boolean wasReset(StatementStats before, StatementStats after) {
-        return !after.statsSince().equals(before.statsSince())
+        // stats_since is compared only when both values are known; otherwise only the counters decide.
+        boolean sinceChanged = before.statsSince() != null
+                && after.statsSince() != null
+                && !after.statsSince().equals(before.statsSince());
+        return sinceChanged
                 || after.calls() < before.calls()
                 || after.totalExecTimeMs() < before.totalExecTimeMs();
     }
