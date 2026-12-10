@@ -7,6 +7,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.ToLongFunction;
@@ -51,9 +52,14 @@ public final class IntervalWriter {
     }
 
     /**
-     * Writes the collection row and the active deltas in ONE transaction. On any failure
-     * nothing is kept and the exception propagates, so the caller does not advance its snapshot.
-     * Returns the number of statement delta rows written.
+     * Writes the collection row and the active deltas in ONE transaction and returns the number of statement delta
+     * rows written. The connection is the collector's own, in autocommit mode (the JDBC default).
+     *
+     * <p>If anything fails before commit, a rollback is attempted and nothing is committed on the server; if
+     * {@code commit()} itself fails (for example, a lost connection), the commit outcome is unknown and the caller
+     * never replays it. In either case the original exception is thrown (a failed rollback is only attached to it as
+     * suppressed), and the caller must end the session: Main's try-with-resources closes the connection, and the next
+     * session starts a fresh baseline. So there is nothing to restore here.
      */
     public static int write(
             Connection connection,
@@ -63,7 +69,7 @@ public final class IntervalWriter {
             Map<StatementKey, String> queryTexts)
             throws SQLException {
         List<Row> rows = activeRows(deltas, queryTexts);
-        boolean previousAutoCommit = connection.getAutoCommit();
+        List<Array> arrays = new ArrayList<>(); // JDBC arrays are resources: freed in the finally below
         connection.setAutoCommit(false); // begins a transaction; nothing is visible until commit()
         try {
             try (PreparedStatement insertCollection = connection.prepareStatement(INSERT_COLLECTION)) {
@@ -72,15 +78,15 @@ public final class IntervalWriter {
                 insertCollection.executeUpdate();
             }
             if (!rows.isEmpty()) {
-                upsertStatements(connection, rows);
-                int inserted = insertDeltas(connection, collectedAt, rows);
+                upsertStatements(connection, rows, arrays);
+                int inserted = insertDeltas(connection, collectedAt, rows, arrays);
                 if (inserted != rows.size()) {
                     throw new SQLException("Expected " + rows.size() + " delta rows, wrote " + inserted, "XX000");
                 }
             }
             connection.commit();
-            return rows.size();
         } catch (SQLException | RuntimeException e) {
+            // The transaction failed (or the commit's outcome is unknown, e.g. a lost connection).
             try {
                 connection.rollback();
             } catch (SQLException rollbackFailure) {
@@ -88,43 +94,80 @@ public final class IntervalWriter {
             }
             throw e;
         } finally {
-            connection.setAutoCommit(previousAutoCommit);
+            freeQuietly(arrays);
+        }
+        // From here the interval IS committed, so a problem with the connection must not report it as failed.
+        try {
+            connection.setAutoCommit(true);
+        } catch (SQLException e) {
+            closeQuietly(connection); // do not keep using it: the next poll fails and starts a new session
+        }
+        return rows.size();
+    }
+
+    private static void closeQuietly(Connection connection) {
+        try {
+            connection.close();
+        } catch (SQLException ignored) {
+            // already unusable; nothing more to do
         }
     }
 
-    private static void upsertStatements(Connection connection, List<Row> rows) throws SQLException {
+    /** Freeing only releases driver memory. A failure here does not affect the data, so it is ignored. */
+    private static void freeQuietly(List<Array> arrays) {
+        for (Array array : arrays) {
+            try {
+                array.free();
+            } catch (SQLException | RuntimeException ignored) {
+                // nothing useful to do
+            }
+        }
+    }
+
+    private static void upsertStatements(Connection connection, List<Row> rows, List<Array> arrays)
+            throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(UPSERT_STATEMENTS)) {
-            statement.setArray(1, longs(connection, rows, r -> r.key().userId()));
-            statement.setArray(2, longs(connection, rows, r -> r.key().dbId()));
-            statement.setArray(3, longs(connection, rows, r -> r.key().queryId()));
-            statement.setArray(4, booleans(connection, rows));
-            statement.setArray(5, connection.createArrayOf("text", rows.stream().map(Row::query).toArray(String[]::new)));
+            statement.setArray(1, longs(connection, arrays, rows, r -> r.key().userId()));
+            statement.setArray(2, longs(connection, arrays, rows, r -> r.key().dbId()));
+            statement.setArray(3, longs(connection, arrays, rows, r -> r.key().queryId()));
+            statement.setArray(4, booleans(connection, arrays, rows));
+            statement.setArray(5, array(connection, arrays, "text", rows.stream().map(Row::query).toArray(String[]::new)));
             statement.executeUpdate();
         }
     }
 
-    private static int insertDeltas(Connection connection, Instant collectedAt, List<Row> rows) throws SQLException {
+    private static int insertDeltas(Connection connection, Instant collectedAt, List<Row> rows, List<Array> arrays)
+            throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(INSERT_DELTAS)) {
             statement.setObject(1, utc(collectedAt));
-            statement.setArray(2, longs(connection, rows, r -> r.key().userId()));
-            statement.setArray(3, longs(connection, rows, r -> r.key().dbId()));
-            statement.setArray(4, longs(connection, rows, r -> r.key().queryId()));
-            statement.setArray(5, booleans(connection, rows));
-            statement.setArray(6, longs(connection, rows, r -> r.delta().calls()));
-            statement.setArray(7, connection.createArrayOf("float8",
+            statement.setArray(2, longs(connection, arrays, rows, r -> r.key().userId()));
+            statement.setArray(3, longs(connection, arrays, rows, r -> r.key().dbId()));
+            statement.setArray(4, longs(connection, arrays, rows, r -> r.key().queryId()));
+            statement.setArray(5, booleans(connection, arrays, rows));
+            statement.setArray(6, longs(connection, arrays, rows, r -> r.delta().calls()));
+            statement.setArray(7, array(connection, arrays, "float8",
                     rows.stream().map(r -> r.delta().totalExecTimeMs()).toArray(Double[]::new)));
             return statement.executeUpdate();
         }
     }
 
     // Long values are sent as real 64-bit numbers inside a JDBC array: no text, no rounding.
-    private static Array longs(Connection connection, List<Row> rows, ToLongFunction<Row> field)
+    private static Array longs(
+            Connection connection, List<Array> arrays, List<Row> rows, ToLongFunction<Row> field)
             throws SQLException {
-        return connection.createArrayOf("int8", rows.stream().map(r -> field.applyAsLong(r)).toArray(Long[]::new));
+        return array(connection, arrays, "int8", rows.stream().map(r -> field.applyAsLong(r)).toArray(Long[]::new));
     }
 
-    private static Array booleans(Connection connection, List<Row> rows) throws SQLException {
-        return connection.createArrayOf("bool", rows.stream().map(r -> r.key().topLevel()).toArray(Boolean[]::new));
+    private static Array booleans(Connection connection, List<Array> arrays, List<Row> rows) throws SQLException {
+        return array(connection, arrays, "bool", rows.stream().map(r -> r.key().topLevel()).toArray(Boolean[]::new));
+    }
+
+    /** Creates a JDBC array and remembers it, so write() can free it afterwards. */
+    private static Array array(Connection connection, List<Array> arrays, String type, Object[] values)
+            throws SQLException {
+        Array array = connection.createArrayOf(type, values);
+        arrays.add(array);
+        return array;
     }
 
     private static OffsetDateTime utc(Instant instant) {

@@ -1,8 +1,14 @@
 package com.example.minidbm;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 
-public record Config(String databaseUrl, int pollIntervalSeconds) {
+/**
+ * {@code ignoredRoles}: database roles whose statements are not collected (IGNORED_ROLES, comma-separated,
+ * default none). Role names are not secrets.
+ */
+public record Config(String databaseUrl, int pollIntervalSeconds, List<String> ignoredRoles) {
 
     static final int DEFAULT_POLL_INTERVAL_SECONDS = 15;
 
@@ -25,12 +31,17 @@ public record Config(String databaseUrl, int pollIntervalSeconds) {
             }
         }
 
-        return new Config(databaseUrl, pollIntervalSeconds);
+        String rawRoles = env.get("IGNORED_ROLES");
+        List<String> ignoredRoles = rawRoles == null ? List.of() : Arrays.stream(rawRoles.split(","))
+                .map(String::trim).filter(name -> !name.isEmpty()).distinct().toList();
+
+        return new Config(databaseUrl, pollIntervalSeconds, ignoredRoles);
     }
 
     /** Never prints the database URL. */
     @Override
     public String toString() {
-        return "Config[databaseUrl=<hidden>, pollIntervalSeconds=" + pollIntervalSeconds + "]";
+        return "Config[databaseUrl=<hidden>, pollIntervalSeconds=" + pollIntervalSeconds
+                + ", ignoredRoles=" + ignoredRoles + "]";
     }
 }

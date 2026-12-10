@@ -1,6 +1,7 @@
 -- Mini DBM: tables the collector writes and the React UI reads.
--- Run once, connected as the role the collector uses (postgres):
---   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f collector/sql/monitoring-schema.sql
+-- Run once as the project's admin role (postgres on Supabase). ADMIN_DATABASE_URL is the admin connection string;
+-- DATABASE_URL is reserved for the collector's own login (see collector-role.sql):
+--   psql "$ADMIN_DATABASE_URL" -v ON_ERROR_STOP=1 -f collector/sql/monitoring-schema.sql
 -- Safe to run again (IF NOT EXISTS). The collector itself never runs DDL.
 --
 -- Read access for the Data API comes from db/supabase-expose-monitoring.sql, in either run order.

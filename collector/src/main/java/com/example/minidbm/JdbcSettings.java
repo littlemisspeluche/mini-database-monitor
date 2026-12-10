@@ -6,9 +6,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.DriverManager;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.Properties;
 import java.util.Set;
 
@@ -17,6 +15,8 @@ public record JdbcSettings(String url, String user, String password) {
 
     static final int DEFAULT_PORT = 5432;
     static final int TRANSACTION_POOLER_PORT = 6543;
+    /** Shown in pg_stat_activity so the collector's backend can be found. Diagnostics only, never used for filtering. */
+    static final String APPLICATION_NAME = "mini-dbm-collector";
     static final Set<String> STRONG_SSL_MODES = Set.of("require", "verify-ca", "verify-full");
 
     public static JdbcSettings fromDatabaseUrl(String databaseUrl) {
@@ -83,44 +83,24 @@ public record JdbcSettings(String url, String user, String password) {
     }
 
     /**
-     * Opens a connection that pg_stat_statements does not track, so the collector's own queries
-     * (reads now, writes later) never appear in the statistics it reads.
-     * Every connection goes through here, so a future reconnect gets the same setting.
-     * The caller must close it (use try-with-resources).
+     * Opens a connection. The collector's own statements are not filtered here but by SnapshotReader, which
+     * ignores everything run by the connecting role (see sql/collector-role.sql). The caller must close it
+     * (use try-with-resources).
      */
     public Connection connect() throws SQLException {
-        Connection connection = open();
-        try {
-            disableOwnTracking(connection);
-        } catch (SQLException | RuntimeException e) {
-            connection.close(); // fail instead of silently collecting with our own queries tracked
-            throw e;
-        }
-        return connection;
-    }
-
-    /**
-     * Session-level only (never global): it dies with this connection.
-     * Statements the driver sent while connecting, before this runs, may still be tracked.
-     */
-    static void disableOwnTracking(Connection connection) throws SQLException {
-        try (Statement statement = connection.createStatement()) {
-            statement.execute("SET pg_stat_statements.track = 'none'");
-            try (ResultSet rs = statement.executeQuery("SHOW pg_stat_statements.track")) {
-                if (!rs.next() || !"none".equals(rs.getString(1))) {
-                    throw new SQLException("pg_stat_statements.track was not set to 'none'", "55000");
-                }
-            }
-        }
-    }
-
-    private Connection open() throws SQLException {
         Properties props = new Properties();
         props.setProperty("user", user);
         props.setProperty("password", password);
         // Minimum: always encrypt. "require" does NOT verify the server's identity, so it does not
         // stop a man-in-the-middle attack. The URL may ask for a stronger mode (verify-ca/verify-full).
         props.setProperty("sslmode", "require");
+        props.setProperty("ApplicationName", APPLICATION_NAME);
+        // Without timeouts a half-open connection (idle suspend, dropped NAT entry, a stalled database) would block a
+        // query forever and the collector would silently stop. A timeout is an I/O error (SQLSTATE 08006), which
+        // Main treats as transient: it closes the session and reconnects with a fresh baseline.
+        props.setProperty("connectTimeout", "10"); // seconds, TCP connect
+        props.setProperty("socketTimeout", "30"); // seconds, any single read from the server
+        props.setProperty("tcpKeepAlive", "true");
         return DriverManager.getConnection(url, props);
     }
 
