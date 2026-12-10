@@ -244,7 +244,7 @@ export const focusRowButton = (statementId: number) => document.getElementById(r
 function MessageBody({ content, minutes }: { content: Exclude<TableContent, { kind: 'rows' }>; minutes: number }) {
   if (content.kind === 'loading') {
     return Array.from({ length: SKELETON_ROWS }, (_, index) => (
-      <tr key={index} className="group hover:bg-hover" aria-hidden="true">
+      <tr key={index} className="group" aria-hidden="true">
         <td className={cellClass}>
           <span className={skelClass} style={{ width: `${88 - (index % 3) * 14}%` }} />
         </td>
@@ -258,7 +258,7 @@ function MessageBody({ content, minutes }: { content: Exclude<TableContent, { ki
   }
   if (content.kind === 'error') {
     return (
-      <tr className="group hover:bg-hover">
+      <tr className="group">
         <td colSpan={4} className={cellClass}>
           <StatusMessage variant="error" title="Could not load the top queries" bare>
             {content.message}
@@ -268,7 +268,7 @@ function MessageBody({ content, minutes }: { content: Exclude<TableContent, { ki
     );
   }
   return (
-    <tr className="group hover:bg-hover">
+    <tr className="group">
       <td colSpan={4} className={cellClass}>
         <StatusMessage variant="empty" title={`No queries in the last ${minutes} minutes`} bare>
           Nothing was stored in this window. Check that the collector is running and that the workload is active.

@@ -19,9 +19,6 @@ export function formatDuration(ms: number): Duration {
   return { value: (ms / 3_600_000).toFixed(2), unit: 'h' };
 }
 
-/** One line for the compact table. The full, formatted statement belongs in the investigation panel. */
-export const collapseWhitespace = (sql: string): string => sql.replace(/\s+/g, ' ').trim();
-
 const clockTime = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
 /** Local time of day, for "when did this page last get data". */

@@ -41,7 +41,7 @@ function PointTooltip({
 }: Partial<TooltipContentProps<number, string>> & { points: ChartPoint[]; metric: 'mean' | 'calls' }) {
   // Looked up by index, not from the payload. `filterNull={false}` on the Tooltips keeps the tooltip alive at a gap and
   // at a no-calls interval, where the plotted value is null.
-  const point = active && activeIndex !== undefined ? points[Number(activeIndex)] : undefined;
+  const point = active && activeIndex != null && activeIndex !== '' ? points[Number(activeIndex)] : undefined;
   if (!point) return null;
 
   const tooltipClass =

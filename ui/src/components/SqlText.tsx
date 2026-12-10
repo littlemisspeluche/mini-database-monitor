@@ -1,4 +1,3 @@
-import { collapseWhitespace } from '../lib/format';
 import { tokenizeSql } from '../lib/sqlTokens';
 
 const TOKEN_CLASS = {
@@ -16,20 +15,22 @@ interface Props {
 }
 
 export function SqlText({ sql, clamp = false }: Props) {
-  const text = clamp ? collapseWhitespace(sql) : sql;
+  // Tokenize before collapsing whitespace so `--` line comments still terminate at their original newline.
+  const tokens = tokenizeSql(clamp ? sql.trim() : sql);
   return (
     <code
       className={`font-[ui-monospace,SFMono-Regular,Menlo,Consolas,monospace] text-[12px] leading-[1.5] text-text ${
         clamp ? 'line-clamp-3 [overflow-wrap:anywhere]' : 'whitespace-pre-wrap'
       }`}
     >
-      {tokenizeSql(text).map((token, index) =>
-        token.kind === 'text' ? token.text : (
+      {tokens.map((token, index) => {
+        const text = clamp ? token.text.replace(/\s+/g, ' ') : token.text;
+        return token.kind === 'text' ? text : (
           <span key={index} className={TOKEN_CLASS[token.kind]}>
-            {token.text}
+            {text}
           </span>
-        ),
-      )}
+        );
+      })}
     </code>
   );
 }

@@ -14,13 +14,21 @@ const REQUEST_TIMEOUT_MS = 30_000;
 /**
  * The signal of one HTTP request: aborted when TanStack Query cancels the query (it passes its `signal` to the query
  * function: the key changed, the component unmounted) OR when this request takes longer than the timeout.
+ * Returning `timedOut` separately lets error handling distinguish a client 30 s timeout from query cancellation
+ * or a server-side PostgreSQL error (such as `statement_timeout`).
  */
-const requestSignal = (querySignal: AbortSignal) => AbortSignal.any([querySignal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]);
+function withTimeout(querySignal: AbortSignal): { signal: AbortSignal; timedOut: () => boolean } {
+  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  return { signal: AbortSignal.any([querySignal, timeout]), timedOut: () => timeout.aborted };
+}
 
 /** Turns low-level fetch failures into a sentence a person can act on. */
-function describeError(message: string): Error {
-  if (/abort|time ?out/i.test(message)) {
+function describeError(message: string, timedOut: boolean, cancelled: boolean): Error {
+  if (timedOut) {
     return new Error(`The request took longer than ${REQUEST_TIMEOUT_MS / 1000} s and was cancelled.`);
+  }
+  if (cancelled) {
+    return new Error('The request was cancelled.');
   }
   if (/failed to fetch|networkerror|load failed|network request failed/i.test(message)) {
     return new Error('The API could not be reached (network error).');
@@ -33,15 +41,16 @@ function describeError(message: string): Error {
  * function monitoring.top_statements, ranked through the Data API: the order is applied BEFORE the limit, with
  * statement_id as a stable tie-breaker. A missing mean (null) sorts last. Every row carries the window it covers.
  */
-export async function fetchTopStatements(metric: Metric, minutes: WindowMinutes, signal: AbortSignal): Promise<TopStatement[]> {
+export async function fetchTopStatements(metric: Metric, minutes: WindowMinutes, querySignal: AbortSignal): Promise<TopStatement[]> {
+  const { signal, timedOut } = withTimeout(querySignal);
   const { data, error } = await getSupabase()
     .rpc('top_statements', { window_minutes: minutes }) // returns exactly the TopStatement columns
     .order(METRIC_COLUMN[metric], { ascending: false, nullsFirst: false })
     .order('statement_id', { ascending: true })
     .limit(TOP_STATEMENTS_LIMIT)
-    .abortSignal(requestSignal(signal));
+    .abortSignal(signal);
   if (error) {
-    throw describeError(error.message);
+    throw describeError(error.message, timedOut(), querySignal.aborted);
   }
   // The client has no generated types, so a function call is typed loosely; the function returns TopStatement rows.
   return (data ?? []) as unknown as TopStatement[];
@@ -62,13 +71,17 @@ interface Page<T> {
  * is valid: the count is then 0).
  * The query must be ordered by a unique key so the pages do not overlap.
  */
-async function fetchAllRows<T>(page: (from: number, to: number) => PromiseLike<Page<T>>): Promise<T[]> {
+async function fetchAllRows<T>(
+  querySignal: AbortSignal,
+  page: (from: number, to: number, signal: AbortSignal) => PromiseLike<Page<T>>,
+): Promise<T[]> {
   const PAGE = 1000;
   const rows: T[] = [];
   let total = 0;
   do {
-    const { data, error, count }: Page<T> = await page(rows.length, rows.length + PAGE - 1);
-    if (error) throw describeError(error.message);
+    const { signal, timedOut } = withTimeout(querySignal);
+    const { data, error, count }: Page<T> = await page(rows.length, rows.length + PAGE - 1, signal);
+    if (error) throw describeError(error.message, timedOut(), querySignal.aborted);
     if (count === null) {
       throw new Error('The API did not return the exact row count, so the history cannot be checked for completeness.');
     }
@@ -96,11 +109,11 @@ export async function fetchStatementHistory(
   windowStart: string,
   windowEnd: string,
   dataThrough: string,
-  signal: AbortSignal,
+  querySignal: AbortSignal,
 ): Promise<HistoryResponse> {
   const supabase = getSupabase();
   const [collections, deltas] = await Promise.all([
-    fetchAllRows<Collection>((from, to) =>
+    fetchAllRows<Collection>(querySignal, (from, to, signal) =>
       supabase
         .from('collection')
         .select('collected_at, interval_start', { count: 'exact' })
@@ -109,10 +122,10 @@ export async function fetchStatementHistory(
         .lte('collected_at', dataThrough)
         .order('collected_at', { ascending: true })
         .range(from, to)
-        .abortSignal(requestSignal(signal))
+        .abortSignal(signal)
         .overrideTypes<Collection[], { merge: false }>(),
     ),
-    fetchAllRows<HistoryResponse['deltas'][number]>((from, to) =>
+    fetchAllRows<HistoryResponse['deltas'][number]>(querySignal, (from, to, signal) =>
       supabase
         .from('statement_delta')
         .select('collected_at, calls, total_exec_time_ms, mean_exec_time_ms', { count: 'exact' })
@@ -122,7 +135,7 @@ export async function fetchStatementHistory(
         .lte('collected_at', dataThrough)
         .order('collected_at', { ascending: true })
         .range(from, to)
-        .abortSignal(requestSignal(signal))
+        .abortSignal(signal)
         .overrideTypes<HistoryResponse['deltas'], { merge: false }>(),
     ),
   ]);

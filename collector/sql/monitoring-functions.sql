@@ -58,7 +58,7 @@ DECLARE
   w_start timestamptz;
   w_through timestamptz;
 BEGIN
-  IF window_minutes NOT IN (5, 15, 60) THEN
+  IF window_minutes IS NULL OR window_minutes NOT IN (5, 15, 60) THEN
     RAISE EXCEPTION 'window_minutes must be 5, 15 or 60' USING ERRCODE = '22023';
   END IF;
   w_start := w_end - make_interval(mins => window_minutes);
