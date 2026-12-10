@@ -51,7 +51,7 @@ export interface StatementHistory {
   gaps: Gap[];
   /** The charts' data: the timeline as points (see ChartPoint). */
   points: ChartPoint[];
-  /** The x range of the charts (ms since epoch): the requested window, widened if a collection landed after it. */
+  /** The x range of the charts (ms since epoch): the ranking's database-clock window. */
   windowStart: number;
   windowEnd: number;
   latestCollectedAt: number | null;
@@ -110,16 +110,16 @@ export function buildHistory({ windowStart, windowEnd, collections, deltas }: Hi
   const latestCollectedAt = intervals.length > 0 ? intervals[intervals.length - 1].collectedAt : null;
 
   // Uncovered time at the edges of the window (clipped to it: an interval that began before the window covers its start).
+  // All fetched collections satisfy collected_at <= windowEnd (and <= dataThrough), so windowEnd is always the upper bound.
   const first = intervals[0];
-  const end = Math.max(windowEnd, latestCollectedAt ?? windowEnd);
-  const leadingTo = first ? first.intervalStart : end;
+  const leadingTo = first ? first.intervalStart : windowEnd;
   if (leadingTo > windowStart) {
     const gap: Gap = { kind: 'gap', position: 'leading', from: windowStart, to: leadingTo };
     gaps.unshift(gap);
     timeline.unshift(gap);
   }
-  if (latestCollectedAt !== null && latestCollectedAt < end) {
-    const gap: Gap = { kind: 'gap', position: 'trailing', from: latestCollectedAt, to: end };
+  if (latestCollectedAt !== null && latestCollectedAt < windowEnd) {
+    const gap: Gap = { kind: 'gap', position: 'trailing', from: latestCollectedAt, to: windowEnd };
     gaps.push(gap);
     timeline.push(gap);
   }
@@ -128,7 +128,7 @@ export function buildHistory({ windowStart, windowEnd, collections, deltas }: Hi
     gaps,
     points: timeline.map(toChartPoint),
     windowStart,
-    windowEnd: Math.max(windowEnd, latestCollectedAt ?? windowEnd),
+    windowEnd,
     latestCollectedAt,
   };
 }

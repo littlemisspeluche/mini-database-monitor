@@ -35,7 +35,7 @@ export function IntervalHistory({
   );
 
   if (isPending && !error) {
-    return <p className="muted" role="status" aria-busy="true">Loading interval history…</p>;
+    return <p className="text-text-muted" role="status" aria-busy="true">Loading interval history…</p>;
   }
   if (!data) {
     return (

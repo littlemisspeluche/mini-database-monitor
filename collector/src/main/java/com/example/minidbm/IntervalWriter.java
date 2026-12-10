@@ -174,7 +174,7 @@ public final class IntervalWriter {
     private static Array longs(
             Connection connection, List<Array> arrays, List<Row> rows, ToLongFunction<Row> field)
             throws SQLException {
-        return array(connection, arrays, "int8", rows.stream().map(r -> field.applyAsLong(r)).toArray(Long[]::new));
+        return array(connection, arrays, "int8", rows.stream().map(field::applyAsLong).toArray(Long[]::new));
     }
 
     private static Array booleans(Connection connection, List<Array> arrays, List<Row> rows) throws SQLException {

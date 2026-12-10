@@ -6,6 +6,7 @@
   --surface: #ffffff;
   --header: #f4f6f9;
   --hover: #f1f5f9;
+  --selected: #e6eef7;
   --border: #d7dde4;
   --border-strong: #b9c2cc;
   --text: #1f2933;
@@ -16,16 +17,17 @@
 }
 
 @theme inline {
-  --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-header: var(--header);
   --color-hover: var(--hover);
+  --color-selected: var(--selected);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-text: var(--text);
   --color-text-muted: var(--text-muted);
   --color-accent: var(--accent);
   --color-bar-solid: var(--bar-solid);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 @layer base {
@@ -33,5 +35,4 @@
   body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; }
   button { font: inherit; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .muted { color: var(--text-muted); }
 }

@@ -150,12 +150,10 @@ export function HistoryCharts({ history }: { history: StatementHistory }) {
                   (no calls, or a gap) has no dot, and is never drawn as zero. It is a Line series without a stroke, not a
                   ScatterChart, so the tooltip and crosshair stay axis-based and synchronized with the calls chart. */}
               <Line
-                type="linear"
                 dataKey="meanMs"
                 stroke="none"
                 dot={{ r: 2.5, fill: LINE, stroke: LINE }}
                 activeDot={{ r: 4, fill: LINE, stroke: '#ffffff', strokeWidth: 1 }}
-                connectNulls={false}
                 isAnimationActive={false}
               />
             </LineChart>
@@ -181,13 +179,13 @@ export function HistoryCharts({ history }: { history: StatementHistory }) {
       </figure>
 
       {hasMissing && (
-        <p className="col-span-full m-0 text-[11px] text-text-muted">
+        <p className="m-0 text-[11px] text-text-muted">
           <span className="mr-[2px] inline-block h-[10px] w-[10px] align-[-1px] border border-[#d9c595] bg-[#f3e7cc]" aria-hidden="true" /> Shaded: no collection covers this time (no collected data, or missing
           collection coverage), not zero calls.
         </p>
       )}
       {hasTrailing && (
-        <p className="col-span-full m-0 text-[11px] text-text-muted">
+        <p className="m-0 text-[11px] text-text-muted">
           <span className="mr-[2px] inline-block h-[10px] w-[10px] align-[-1px] border border-[#c4ceda] bg-[#e6ebf1]" aria-hidden="true" /> After the latest collection: not yet covered,
           not necessarily a failure.
         </p>

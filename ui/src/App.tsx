@@ -23,9 +23,9 @@ export default function App() {
   // for example after a refresh or another metric), so it does not silently reopen when it returns. Nothing is
   // cleared while the ranking is loading, refetching or failed (the selection and the old rows are kept then).
   useEffect(() => {
-    if (expandedId === null || !query.isSuccess || query.isFetching || query.isPlaceholderData) return;
+    if (expandedId === null || !query.isSuccess || query.isFetching) return;
     if (!query.data.some((row) => row.statement_id === expandedId)) setExpandedId(null);
-  }, [expandedId, query.data, query.isSuccess, query.isFetching, query.isPlaceholderData]);
+  }, [expandedId, query.data, query.isSuccess, query.isFetching]);
   const [refreshAttemptAt, setRefreshAttemptAt] = useState<number | null>(null);
   useEffect(() => {
     if (online) setRefreshAttemptAt(null); // forget the offline click once the connection is back

@@ -14,7 +14,7 @@ export function StatusMessage({ variant, title, bare = false, children }: Props)
   return (
     <div
       className={`rounded-[2px] bg-surface ${
-        bare ? 'border-0 px-3 py-7' : `border px-4 py-6 ${isError ? 'border-[#c4707a]' : 'border-border'}`
+        bare ? 'px-3 py-7' : `border px-4 py-6 ${isError ? 'border-[#c4707a]' : 'border-border'}`
       } ${isError ? 'text-[#8f2f3b]' : 'text-text-muted'}`}
       role={isError ? 'alert' : 'status'}
     >

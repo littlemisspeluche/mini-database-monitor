@@ -52,8 +52,9 @@ export async function fetchTopStatements(metric: Metric, minutes: WindowMinutes,
   if (error) {
     throw describeError(error.message, timedOut(), querySignal.aborted);
   }
-  // The client has no generated types, so a function call is typed loosely; the function returns TopStatement rows.
-  return (data ?? []) as unknown as TopStatement[];
+  // Without generated Database types, rpc() infers `any` (not an array), so overrideTypes<TopStatement[]>()
+  // fails postgrest-js's array check; a single assertion suffices here.
+  return (data ?? []) as TopStatement[];
 }
 
 interface Page<T> {

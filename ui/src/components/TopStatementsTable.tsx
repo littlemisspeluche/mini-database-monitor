@@ -8,6 +8,7 @@ import {
   type SortingState,
 } from '@tanstack/react-table';
 import { Fragment, useMemo, type ReactNode } from 'react';
+import type { WindowMinutes } from '../api/monitoring';
 import { formatCount } from '../lib/format';
 import { METRIC_LABEL, type Metric } from '../lib/metrics';
 import type { TopStatement } from '../types/monitoring';
@@ -24,7 +25,7 @@ export type TableContent =
 interface Props {
   metric: Metric;
   /** The window length, for the empty message. */
-  minutes: number;
+  minutes: WindowMinutes;
   onMetricChange: (metric: Metric) => void;
   content: TableContent;
   /** The one expanded row (statement id), or null. */
@@ -65,7 +66,7 @@ export function TopStatementsTable({ metric, minutes, onMetricChange, content, e
             <button
               type="button"
               id={rowButtonId(row.original.statement_id)}
-              className="flex w-full cursor-pointer appearance-none items-start gap-[6px] border-0 bg-transparent p-0 text-left text-inherit focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+              className="flex w-full cursor-pointer appearance-none items-start gap-[6px] border-0 bg-transparent p-0 text-left text-inherit focus-visible:outline-offset-2"
               aria-expanded={expanded}
               aria-controls={expanded ? detailId(row.original.statement_id) : undefined}
               onClick={(event) => {
@@ -75,7 +76,7 @@ export function TopStatementsTable({ metric, minutes, onMetricChange, content, e
             >
               <span className="w-[10px] flex-none pt-[1px] text-[11px] text-text-muted" aria-hidden="true">{expanded ? '▾' : '▸'}</span>
               <span className="min-w-0 flex-1">
-                {sql === null ? <span className="muted">(SQL text not available)</span> : <SqlText sql={sql} clamp />}
+                {sql === null ? <span className="text-text-muted">(SQL text not available)</span> : <SqlText sql={sql} clamp />}
               </span>
             </button>
           );
@@ -88,7 +89,7 @@ export function TopStatementsTable({ metric, minutes, onMetricChange, content, e
         cell: ({ row }) => (
           <div className="flex flex-col items-end gap-[3px]">
             <DurationValue ms={row.original.total_exec_time_ms} />
-            <div className="h-[3px] w-full bg-transparent" aria-hidden="true">
+            <div className="h-[3px] w-full" aria-hidden="true">
               <div className="h-full bg-bar-solid" style={{ width: `${maxTotal > 0 ? (row.original.total_exec_time_ms / maxTotal) * 100 : 0}%` }} />
             </div>
           </div>
@@ -163,7 +164,7 @@ export function TopStatementsTable({ metric, minutes, onMetricChange, content, e
                     <th
                       key={id}
                       scope="col"
-                      className="w-auto whitespace-nowrap border-b border-r border-b-border-strong border-r-border bg-header px-[10px] py-[6px] text-left align-middle font-semibold"
+                      className="whitespace-nowrap border-b border-r border-b-border-strong border-r-border bg-header px-[10px] py-[6px] text-left align-middle font-semibold"
                     >
                       {flexRender(header.column.columnDef.header, header.getContext())}
                     </th>
@@ -180,7 +181,7 @@ export function TopStatementsTable({ metric, minutes, onMetricChange, content, e
                   >
                     <button
                       type="button"
-                      className="flex w-full cursor-pointer appearance-none items-center justify-end gap-[6px] border-0 bg-transparent px-[10px] py-[6px] font-semibold text-text hover:bg-[#e8edf3] focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+                      className="flex w-full cursor-pointer appearance-none items-center justify-end gap-[6px] border-0 bg-transparent px-[10px] py-[6px] font-semibold text-text hover:bg-[#e8edf3] focus-visible:-outline-offset-2"
                       title={`Rank by ${METRIC_LABEL[m].toLowerCase()}, highest first`}
                       onClick={() => header.column.toggleSorting(true)}
                     >
@@ -200,8 +201,7 @@ export function TopStatementsTable({ metric, minutes, onMetricChange, content, e
               return (
                 <Fragment key={row.id}>
                   <tr
-                    className={`group cursor-pointer ${open ? 'bg-[#e6eef7] hover:bg-[#e6eef7]' : 'hover:bg-hover'}`}
-                    aria-current={open ? 'true' : undefined}
+                    className={`group cursor-pointer ${open ? 'bg-selected' : 'hover:bg-hover'}`}
                     onClick={() => row.toggleExpanded()}
                   >
                     {row.getVisibleCells().map((cell) => (
@@ -216,11 +216,11 @@ export function TopStatementsTable({ metric, minutes, onMetricChange, content, e
                     ))}
                   </tr>
                   {open && (
-                    <tr className="group bg-surface hover:bg-surface">
+                    <tr className="group bg-surface">
                       <td
                         colSpan={columns.length}
                         id={detailId(row.original.statement_id)}
-                        className="cursor-auto border-b border-r-0 border-border-strong px-3 pt-2 pb-[10px] align-top shadow-[inset_3px_0_0_var(--accent)] group-last:border-b-0"
+                        className="border-b border-border-strong px-3 pt-2 pb-[10px] align-top shadow-[inset_3px_0_0_var(--accent)] group-last:border-b-0"
                       >
                         {renderDetail(row.original)}
                       </td>
@@ -230,7 +230,7 @@ export function TopStatementsTable({ metric, minutes, onMetricChange, content, e
               );
             })
           ) : (
-            <MessageBody content={content} minutes={minutes} />
+            <MessageBody content={content} minutes={minutes} colSpan={columns.length} />
           )}
         </tbody>
       </table>
@@ -241,7 +241,15 @@ export function TopStatementsTable({ metric, minutes, onMetricChange, content, e
 /** Closing the detail removes the focused element, so focus goes back to the row's button. */
 export const focusRowButton = (statementId: number) => document.getElementById(rowButtonId(statementId))?.focus();
 
-function MessageBody({ content, minutes }: { content: Exclude<TableContent, { kind: 'rows' }>; minutes: number }) {
+function MessageBody({
+  content,
+  minutes,
+  colSpan,
+}: {
+  content: Exclude<TableContent, { kind: 'rows' }>;
+  minutes: WindowMinutes;
+  colSpan: number;
+}) {
   if (content.kind === 'loading') {
     return Array.from({ length: SKELETON_ROWS }, (_, index) => (
       <tr key={index} className="group" aria-hidden="true">
@@ -259,7 +267,7 @@ function MessageBody({ content, minutes }: { content: Exclude<TableContent, { ki
   if (content.kind === 'error') {
     return (
       <tr className="group">
-        <td colSpan={4} className={cellClass}>
+        <td colSpan={colSpan} className={cellClass}>
           <StatusMessage variant="error" title="Could not load the top queries" bare>
             {content.message}
           </StatusMessage>
@@ -269,7 +277,7 @@ function MessageBody({ content, minutes }: { content: Exclude<TableContent, { ki
   }
   return (
     <tr className="group">
-      <td colSpan={4} className={cellClass}>
+      <td colSpan={colSpan} className={cellClass}>
         <StatusMessage variant="empty" title={`No queries in the last ${minutes} minutes`} bare>
           Nothing was stored in this window. Check that the collector is running and that the workload is active.
         </StatusMessage>

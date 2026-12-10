@@ -19,7 +19,7 @@ export function SqlText({ sql, clamp = false }: Props) {
   const tokens = tokenizeSql(clamp ? sql.trim() : sql);
   return (
     <code
-      className={`font-[ui-monospace,SFMono-Regular,Menlo,Consolas,monospace] text-[12px] leading-[1.5] text-text ${
+      className={`font-mono text-[12px] leading-[1.5] text-text ${
         clamp ? 'line-clamp-3 [overflow-wrap:anywhere]' : 'whitespace-pre-wrap'
       }`}
     >

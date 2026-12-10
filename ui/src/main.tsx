@@ -5,9 +5,9 @@ import App from './App';
 import './index.css';
 
 const queryClient = new QueryClient({
-  // Every request is user-initiated (first load, switching ranking, Refresh), so no automatic extras:
-  // no refetch on focus or reconnect, no automatic retry (Refresh is the retry). A ranking fetched less
-  // than a minute ago is reused as is when you switch back to it; the "last successful fetch" time shows its age.
+  // No automatic refetch on focus/reconnect and no automatic retry (Refresh is the retry; optional 15 s
+  // auto-refresh is enabled explicitly in useTopStatements). A ranking fetched less than a minute ago is
+  // reused as is when you switch back to it; the "last successful fetch" time shows its age.
   defaultOptions: {
     queries: {
       staleTime: 60_000,

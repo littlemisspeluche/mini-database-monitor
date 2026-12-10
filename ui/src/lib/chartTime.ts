@@ -1,6 +1,5 @@
-const SECOND = 1000;
-const MINUTE = 60 * SECOND;
-const STEPS_MS = [30 * SECOND, MINUTE, 2 * MINUTE, 3 * MINUTE, 5 * MINUTE, 10 * MINUTE, 15 * MINUTE, 30 * MINUTE, 60 * MINUTE];
+const MINUTE = 60_000;
+const STEPS_MS = [MINUTE, 2 * MINUTE, 3 * MINUTE, 5 * MINUTE, 10 * MINUTE];
 
 /**
  * Axis ticks at round clock times (multiples of a step since the epoch) for a time range, with at most

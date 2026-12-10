@@ -17,7 +17,7 @@ interface Props {
 }
 
 /**
- * Details of the expanded statement, shown inline under its row: full SQL, exact query id, its 15-minute figures
+ * Details of the expanded statement, shown inline under its row: full SQL, exact query id, its selected-window figures
  * (the row of the current ranking, dated by the end of its window) and its interval history, which is fetched only while it is expanded.
  */
 export function InvestigationPanel({ statement, minutes, onClose }: Props) {
@@ -28,7 +28,7 @@ export function InvestigationPanel({ statement, minutes, onClose }: Props) {
         <h2 className="m-0 text-[14px] font-semibold">Query investigation</h2>
         <button
           type="button"
-          className="cursor-pointer rounded-[2px] border border-border-strong bg-surface px-[10px] py-[1px] text-accent hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+          className="cursor-pointer rounded-[2px] border border-border-strong bg-surface px-[10px] py-[1px] text-accent hover:bg-hover focus-visible:outline-offset-2"
           onClick={onClose}
         >
           Close
@@ -38,16 +38,16 @@ export function InvestigationPanel({ statement, minutes, onClose }: Props) {
       <div className="mb-2 grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start gap-x-5 gap-y-2 max-[900px]:grid-cols-1">
         <section className="min-w-0" aria-labelledby={`inv-sql-${id}`}>
           <h3 className={headingClass} id={`inv-sql-${id}`}>SQL statement</h3>
-          <div className="max-h-[110px] overflow-auto rounded-[2px] border border-border bg-header px-2 py-[5px]" tabIndex={0} aria-label="Full SQL statement">
-            {statement.query === null ? <span className="muted">(SQL text not available)</span> : <SqlText sql={statement.query} />}
+          <div className="max-h-[110px] overflow-auto rounded-[2px] border border-border bg-header px-2 py-[5px]" role="region" tabIndex={0} aria-label="Full SQL statement">
+            {statement.query === null ? <span className="text-text-muted">(SQL text not available)</span> : <SqlText sql={statement.query} />}
           </div>
         </section>
 
         <div>
           <section className="mb-[6px]" aria-labelledby={`inv-id-${id}`}>
             <h3 className={headingClass} id={`inv-id-${id}`}>Query ID</h3>
-            <span className="select-all font-[ui-monospace,SFMono-Regular,Menlo,Consolas,monospace] text-[12px] [overflow-wrap:anywhere]">{statement.query_id_text}</span>
-            <span className="muted"> · {statement.toplevel ? 'top-level' : 'nested'}</span>
+            <span className="select-all font-mono text-[12px] [overflow-wrap:anywhere]">{statement.query_id_text}</span>
+            <span className="text-text-muted"> · {statement.toplevel ? 'top-level' : 'nested'}</span>
           </section>
 
           <section aria-labelledby={`inv-metrics-${id}`}>

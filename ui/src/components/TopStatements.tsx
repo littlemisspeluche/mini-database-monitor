@@ -41,10 +41,12 @@ export function TopStatements({ metric, minutes, onMinutesChange, onMetricChange
         <h2 className="m-0 text-[14px] font-semibold">
           Top {TOP_STATEMENTS_LIMIT} queries · Last {minutes} minutes
         </h2>
-        <WindowSelector minutes={minutes} onChange={onMinutesChange} />
-        <span className="text-[12px] text-text-muted" aria-live="polite">
-          {isFetching && !isPending && !error ? 'Updating…' : `Ranked by ${METRIC_LABEL[metric].toLowerCase()}`}
-        </span>
+        <div className="flex items-baseline gap-6">
+          <WindowSelector minutes={minutes} onChange={onMinutesChange} />
+          <span className="text-[12px] text-text-muted" aria-live="polite">
+            {isFetching && !isPending && !error ? 'Updating…' : `Ranked by ${METRIC_LABEL[metric].toLowerCase()}`}
+          </span>
+        </div>
       </div>
       <RefreshNotice
         subject="ranking"
