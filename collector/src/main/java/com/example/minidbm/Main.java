@@ -36,17 +36,51 @@ public class Main {
         // connection, even a broken one.
         int startupFailures = 0;
         boolean connectedOnce = false;
+        String operation = "connecting to PostgreSQL";
         try {
             while (true) {
+                operation = "connecting to PostgreSQL";
                 try (Connection connection = jdbc.connect()) {
                     connectedOnce = true;
                     System.out.println("Connected to PostgreSQL");
+                    operation = "checking IGNORED_ROLES";
                     List<String> unknown = SnapshotReader.unknownRoles(connection, config.ignoredRoles());
                     if (!unknown.isEmpty()) {
                         System.err.println("Warning: IGNORED_ROLES names no existing role for " + unknown
                                 + ": nothing is ignored for them (check the spelling)");
                     }
-                    pollForever(connection, config.pollIntervalSeconds(), config.ignoredRoles()); // ends by throwing
+                    // Starts empty in every session, so a new connection always starts with a fresh baseline.
+                    SnapshotReader.Result previous = null; // the whole last snapshot stays in memory
+                    for (int poll = 1; ; poll++) {
+                        operation = "reading pg_stat_statements";
+                        long startedAt = System.nanoTime();
+                        SnapshotReader.Result result = SnapshotReader.read(connection, config.ignoredRoles());
+                        long tookMs = (System.nanoTime() - startedAt) / 1_000_000;
+                        System.out.printf("poll #%d at %s: %d statements, %d skipped (null queryid), read in %d ms%s%n",
+                                poll, Instant.now(), result.statements().size(), result.skippedNullQueryId(), tookMs,
+                                previous == null ? " (baseline)" : "");
+
+                        if (previous != null) {
+                            Map<StatementKey, StatementDelta> deltas = DeltaCalculator.compute(
+                                    previous.statements(), result.statements());
+                            operation = "writing monitoring interval";
+                            // One atomic transaction. If it throws, `previous` is not advanced and this session ends.
+                            int stored;
+                            try {
+                                stored = IntervalWriter.write(
+                                        connection, previous.takenAt(), result.takenAt(), deltas, result.queryTexts());
+                            } catch (SQLException e) {
+                                // After a lost connection we cannot know if the commit happened. We never replay it.
+                                System.err.println("Could not store the interval " + previous.takenAt() + " .. "
+                                        + result.takenAt() + " (it may or may not have been saved; it will not be replayed)");
+                                throw e;
+                            }
+                            System.out.printf("  stored interval %s .. %s: %d statement deltas%n",
+                                    previous.takenAt(), result.takenAt(), stored);
+                        }
+                        previous = result; // replaced only after the interval was persisted
+                        Thread.sleep(config.pollIntervalSeconds() * 1000L); // fixed delay between polls
+                    }
                 } catch (SQLException e) {
                     if (!isTransient(e)) {
                         throw e; // authentication, permissions, missing objects, SQL errors: retrying hides them
@@ -55,13 +89,14 @@ public class Main {
                         throw e; // never connected: a wrong host or a database that is down for good
                     }
                     // Never e.getMessage(): it can contain the host or user name.
-                    System.err.println("Connection problem (SQLSTATE " + e.getSQLState() + "). Reconnecting in "
-                            + RETRY_DELAY_SECONDS + " s with a fresh baseline; the time in between is a gap in the history.");
+                    System.err.println("Connection problem while " + operation + " (SQLSTATE " + e.getSQLState()
+                            + "). Reconnecting in " + RETRY_DELAY_SECONDS
+                            + " s with a fresh baseline; the time in between is a gap in the history.");
                     Thread.sleep(RETRY_DELAY_SECONDS * 1000L);
                 }
             }
         } catch (SQLException e) {
-            System.err.println("Database error (SQLSTATE " + e.getSQLState() + ")");
+            System.err.println("Database error while " + operation + " (SQLSTATE " + e.getSQLState() + ")");
             System.exit(1);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt(); // stopped while sleeping: just end
@@ -78,46 +113,5 @@ public class Main {
             return true;
         }
         return e instanceof SQLTransientException || e instanceof SQLRecoverableException;
-    }
-
-    private static void pollForever(Connection connection, int intervalSeconds, List<String> ignoredRoles)
-            throws SQLException, InterruptedException {
-        // Starts empty in every session, so a new connection always starts with a fresh baseline.
-        SnapshotReader.Result previous = null; // the whole last snapshot stays in memory
-        for (int poll = 1; ; poll++) {
-            long startedAt = System.nanoTime();
-            SnapshotReader.Result result = SnapshotReader.read(connection, ignoredRoles);
-            long tookMs = (System.nanoTime() - startedAt) / 1_000_000;
-            boolean baseline = previous == null;
-            System.out.printf("poll #%d at %s: %d statements, %d skipped (null queryid), read in %d ms%s%n",
-                    poll, Instant.now(), result.statements().size(), result.skippedNullQueryId(), tookMs,
-                    baseline ? " (baseline)" : "");
-
-            Map<StatementKey, StatementDelta> deltas = deltasForPoll(
-                    previous == null ? null : previous.statements(), result.statements());
-            if (!baseline) {
-                // One atomic transaction. If it throws, `previous` is not advanced and this session ends.
-                int stored;
-                try {
-                    stored = IntervalWriter.write(
-                            connection, previous.takenAt(), result.takenAt(), deltas, result.queryTexts());
-                } catch (SQLException e) {
-                    // After a lost connection we cannot know if the commit happened. We never replay it.
-                    System.err.println("Could not store the interval " + previous.takenAt() + " .. "
-                            + result.takenAt() + " (it may or may not have been saved; it will not be replayed)");
-                    throw e;
-                }
-                System.out.printf("  stored interval %s .. %s: %d statement deltas%n",
-                        previous.takenAt(), result.takenAt(), stored);
-            }
-            previous = result; // replaced only after the interval was persisted
-            Thread.sleep(intervalSeconds * 1000L); // fixed delay between polls
-        }
-    }
-
-    /** Deltas for one poll. The first poll has no previous snapshot: it is only a baseline, with no deltas. */
-    static Map<StatementKey, StatementDelta> deltasForPoll(
-            Map<StatementKey, StatementStats> previous, Map<StatementKey, StatementStats> current) {
-        return previous == null ? Map.of() : DeltaCalculator.compute(previous, current);
     }
 }

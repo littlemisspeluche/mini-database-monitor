@@ -10,7 +10,7 @@ import java.util.Map;
  */
 public record Config(String databaseUrl, int pollIntervalSeconds, List<String> ignoredRoles) {
 
-    static final int DEFAULT_POLL_INTERVAL_SECONDS = 15;
+    private static final int DEFAULT_POLL_INTERVAL_SECONDS = 15;
 
     public static Config from(Map<String, String> env) {
         String databaseUrl = env.get("DATABASE_URL");

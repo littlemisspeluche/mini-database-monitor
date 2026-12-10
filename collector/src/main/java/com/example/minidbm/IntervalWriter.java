@@ -78,8 +78,12 @@ public final class IntervalWriter {
                 insertCollection.executeUpdate();
             }
             if (!rows.isEmpty()) {
-                upsertStatements(connection, rows, arrays);
-                int inserted = insertDeltas(connection, collectedAt, rows, arrays);
+                Array userIds = longs(connection, arrays, rows, r -> r.key().userId());
+                Array dbIds = longs(connection, arrays, rows, r -> r.key().dbId());
+                Array queryIds = longs(connection, arrays, rows, r -> r.key().queryId());
+                Array topLevels = booleans(connection, arrays, rows);
+                upsertStatements(connection, rows, arrays, userIds, dbIds, queryIds, topLevels);
+                int inserted = insertDeltas(connection, collectedAt, rows, arrays, userIds, dbIds, queryIds, topLevels);
                 if (inserted != rows.size()) {
                     throw new SQLException("Expected " + rows.size() + " delta rows, wrote " + inserted, "XX000");
                 }
@@ -124,26 +128,41 @@ public final class IntervalWriter {
         }
     }
 
-    private static void upsertStatements(Connection connection, List<Row> rows, List<Array> arrays)
+    private static void upsertStatements(
+            Connection connection,
+            List<Row> rows,
+            List<Array> arrays,
+            Array userIds,
+            Array dbIds,
+            Array queryIds,
+            Array topLevels)
             throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(UPSERT_STATEMENTS)) {
-            statement.setArray(1, longs(connection, arrays, rows, r -> r.key().userId()));
-            statement.setArray(2, longs(connection, arrays, rows, r -> r.key().dbId()));
-            statement.setArray(3, longs(connection, arrays, rows, r -> r.key().queryId()));
-            statement.setArray(4, booleans(connection, arrays, rows));
+            statement.setArray(1, userIds);
+            statement.setArray(2, dbIds);
+            statement.setArray(3, queryIds);
+            statement.setArray(4, topLevels);
             statement.setArray(5, array(connection, arrays, "text", rows.stream().map(Row::query).toArray(String[]::new)));
             statement.executeUpdate();
         }
     }
 
-    private static int insertDeltas(Connection connection, Instant collectedAt, List<Row> rows, List<Array> arrays)
+    private static int insertDeltas(
+            Connection connection,
+            Instant collectedAt,
+            List<Row> rows,
+            List<Array> arrays,
+            Array userIds,
+            Array dbIds,
+            Array queryIds,
+            Array topLevels)
             throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(INSERT_DELTAS)) {
             statement.setObject(1, utc(collectedAt));
-            statement.setArray(2, longs(connection, arrays, rows, r -> r.key().userId()));
-            statement.setArray(3, longs(connection, arrays, rows, r -> r.key().dbId()));
-            statement.setArray(4, longs(connection, arrays, rows, r -> r.key().queryId()));
-            statement.setArray(5, booleans(connection, arrays, rows));
+            statement.setArray(2, userIds);
+            statement.setArray(3, dbIds);
+            statement.setArray(4, queryIds);
+            statement.setArray(5, topLevels);
             statement.setArray(6, longs(connection, arrays, rows, r -> r.delta().calls()));
             statement.setArray(7, array(connection, arrays, "float8",
                     rows.stream().map(r -> r.delta().totalExecTimeMs()).toArray(Double[]::new)));

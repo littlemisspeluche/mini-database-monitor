@@ -13,11 +13,11 @@ import java.util.Set;
 /** What JDBC needs, derived from DATABASE_URL. Nothing here is ever printed. */
 public record JdbcSettings(String url, String user, String password) {
 
-    static final int DEFAULT_PORT = 5432;
-    static final int TRANSACTION_POOLER_PORT = 6543;
+    private static final int DEFAULT_PORT = 5432;
+    private static final int TRANSACTION_POOLER_PORT = 6543;
     /** Shown in pg_stat_activity so the collector's backend can be found. Diagnostics only, never used for filtering. */
-    static final String APPLICATION_NAME = "mini-dbm-collector";
-    static final Set<String> STRONG_SSL_MODES = Set.of("require", "verify-ca", "verify-full");
+    private static final String APPLICATION_NAME = "mini-dbm-collector";
+    private static final Set<String> STRONG_SSL_MODES = Set.of("require", "verify-ca", "verify-full");
 
     public static JdbcSettings fromDatabaseUrl(String databaseUrl) {
         URI uri;

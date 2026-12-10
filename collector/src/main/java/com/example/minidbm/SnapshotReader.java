@@ -60,7 +60,7 @@ public final class SnapshotReader {
         if (ignoredRoles.isEmpty()) {
             return List.of();
         }
-        Array names = connection.createArrayOf("text", ignoredRoles.toArray());
+        Array names = connection.createArrayOf("text", ignoredRoles.toArray(String[]::new));
         try (PreparedStatement statement = connection.prepareStatement(UNKNOWN_ROLES_SQL)) {
             statement.setArray(1, names);
             try (ResultSet resultSet = statement.executeQuery()) {
@@ -80,13 +80,15 @@ public final class SnapshotReader {
         Map<StatementKey, StatementStats> statements = new HashMap<>();
         Map<StatementKey, String> queryTexts = new HashMap<>();
         int skippedNullQueryId = 0;
-        Array ignored = connection.createArrayOf("text", ignoredRoles.toArray());
+        Array ignored = connection.createArrayOf("text", ignoredRoles.toArray(String[]::new));
         try (PreparedStatement statement = connection.prepareStatement(SQL)) {
             statement.setArray(1, ignored);
             try (ResultSet resultSet = statement.executeQuery()) {
                 while (resultSet.next()) {
-                    takenAt = resultSet.getObject("taken_at", OffsetDateTime.class).toInstant();
-                    resultSet.getLong("userid");
+                    if (takenAt == null) {
+                        takenAt = resultSet.getObject("taken_at", OffsetDateTime.class).toInstant();
+                    }
+                    long userId = resultSet.getLong("userid");
                     if (resultSet.wasNull()) { // no statement left: only the timestamp came back
                         continue;
                     }
@@ -96,7 +98,7 @@ public final class SnapshotReader {
                         continue;
                     }
                     StatementKey key = new StatementKey(
-                            resultSet.getLong("userid"), resultSet.getLong("dbid"),
+                            userId, resultSet.getLong("dbid"),
                             queryId, resultSet.getBoolean("toplevel"));
                     OffsetDateTime since = resultSet.getObject("stats_since", OffsetDateTime.class);
                     Instant statsSince = since == null ? null : since.toInstant(); // null is kept, not skipped
