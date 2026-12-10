@@ -28,10 +28,38 @@ public class Main {
             System.out.println("Connected to PostgreSQL");
             resultSet.next(); // move the cursor to the first row; version() always returns exactly one
             System.out.println(resultSet.getString("version"));
+            printSample(connection);
         } catch (SQLException e) {
             // Never print e.getMessage(): it can contain the host or user name.
             System.err.println("Database error (SQLSTATE " + e.getSQLState() + ")");
             System.exit(1);
+        }
+    }
+
+    private static void printSample(Connection connection) throws SQLException {
+        String sql = """
+                SELECT queryid, userid, dbid, toplevel, calls, total_exec_time, query
+                FROM extensions.pg_stat_statements
+                ORDER BY total_exec_time DESC
+                LIMIT 5
+                """;
+        try (Statement statement = connection.createStatement();
+                ResultSet resultSet = statement.executeQuery(sql)) {
+            while (resultSet.next()) {
+                String query = resultSet.getString("query");
+                if (query == null) {
+                    query = "<query text not available>";
+                } else {
+                    query = query.replaceAll("\\s+", " ");
+                    if (query.length() > 60) {
+                        query = query.substring(0, 60) + "...";
+                    }
+                }
+                System.out.printf("queryid=%d userid=%d dbid=%d toplevel=%b calls=%d total=%.1f ms%n    %s%n",
+                        resultSet.getLong("queryid"), resultSet.getLong("userid"),
+                        resultSet.getLong("dbid"), resultSet.getBoolean("toplevel"),
+                        resultSet.getLong("calls"), resultSet.getDouble("total_exec_time"), query);
+            }
         }
     }
 }
