@@ -40,7 +40,7 @@ public class Main {
 
     private static void pollForever(Connection connection, int intervalSeconds)
             throws SQLException, InterruptedException {
-        Map<StatementKey, StatementStats> previous = null;
+        SnapshotReader.Result previous = null; // the whole last snapshot stays in memory
         for (int poll = 1; ; poll++) {
             long startedAt = System.nanoTime();
             SnapshotReader.Result result = SnapshotReader.read(connection);
@@ -50,11 +50,17 @@ public class Main {
                     poll, Instant.now(), result.statements().size(), result.skippedNullQueryId(), tookMs,
                     baseline ? " (baseline)" : "");
 
-            Map<StatementKey, StatementDelta> deltas = deltasForPoll(previous, result.statements());
+            Map<StatementKey, StatementDelta> deltas = deltasForPoll(
+                    previous == null ? null : previous.statements(), result.statements());
             if (!baseline) {
                 printActiveSample(deltas);
+                // One atomic transaction. If it throws, we stop (fail fast) and never advance `previous`.
+                int stored = IntervalWriter.write(
+                        connection, previous.takenAt(), result.takenAt(), deltas, result.queryTexts());
+                System.out.printf("  stored interval %s .. %s: %d statement deltas%n",
+                        previous.takenAt(), result.takenAt(), stored);
             }
-            previous = result.statements(); // replaced only after the deltas were computed
+            previous = result; // replaced only after the interval was persisted
             Thread.sleep(intervalSeconds * 1000L); // fixed delay between polls
         }
     }
