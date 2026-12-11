@@ -34,7 +34,7 @@ export default function App() {
   return (
     <main className="px-5 py-4">
       <header className="mb-3 flex items-center justify-between gap-4">
-        <h1 className="m-0 text-[16px] font-semibold">Database monitor</h1>
+        <h1 className="text-base font-semibold">Database monitor</h1>
         <RefreshControl
           autoRefresh={autoRefresh}
           onAutoRefreshChange={setAutoRefresh}

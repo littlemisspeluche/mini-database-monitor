@@ -1,10 +1,10 @@
 import { tokenizeSql } from '../lib/sqlTokens';
 
 const TOKEN_CLASS = {
-  keyword: 'font-semibold text-[#3d5f82]',
-  string: 'text-[#7a5c2e]',
-  number: 'text-[#2f6b5e]',
-  param: 'text-[#6b5b8a]',
+  keyword: 'font-semibold text-sky-800',
+  string: 'text-amber-800',
+  number: 'text-emerald-700',
+  param: 'text-violet-700',
   comment: 'italic text-text-muted',
 } as const;
 
@@ -19,9 +19,7 @@ export function SqlText({ sql, clamp = false }: Props) {
   const tokens = tokenizeSql(clamp ? sql.trim() : sql);
   return (
     <code
-      className={`font-mono text-[12px] leading-[1.5] text-text ${
-        clamp ? 'line-clamp-3 [overflow-wrap:anywhere]' : 'whitespace-pre-wrap'
-      }`}
+      className={`font-mono text-xs leading-normal ${clamp ? 'line-clamp-3 wrap-anywhere' : 'whitespace-pre-wrap'}`}
     >
       {tokens.map((token, index) => {
         const text = clamp ? token.text.replace(/\s+/g, ' ') : token.text;

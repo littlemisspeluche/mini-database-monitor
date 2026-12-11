@@ -13,13 +13,13 @@ export function StatusMessage({ variant, title, bare = false, children }: Props)
   const isError = variant === 'error';
   return (
     <div
-      className={`rounded-[2px] bg-surface ${
-        bare ? 'px-3 py-7' : `border px-4 py-6 ${isError ? 'border-[#c4707a]' : 'border-border'}`
-      } ${isError ? 'text-[#8f2f3b]' : 'text-text-muted'}`}
+      className={`rounded-sm bg-surface ${
+        bare ? 'px-3 py-7' : `border px-4 py-6 ${isError ? 'border-red-300' : 'border-border'}`
+      } ${isError ? 'text-red-800' : 'text-text-muted'}`}
       role={isError ? 'alert' : 'status'}
     >
-      <p className={`m-0 mb-1 font-semibold ${isError ? 'text-[#8f2f3b]' : 'text-text'}`}>{title}</p>
-      {children && <p className="m-0 [overflow-wrap:anywhere]">{children}</p>}
+      <p className={`mb-1 font-semibold ${isError ? '' : 'text-text'}`}>{title}</p>
+      {children && <p className="wrap-anywhere">{children}</p>}
     </div>
   );
 }

@@ -44,8 +44,7 @@ function PointTooltip({
   const point = active && activeIndex != null && activeIndex !== '' ? points[Number(activeIndex)] : undefined;
   if (!point) return null;
 
-  const tooltipClass =
-    'min-w-[190px] rounded-[2px] border border-border-strong bg-surface px-2 py-[6px] text-[12px] tabular-nums shadow-[0_1px_4px_rgb(31_41_51/12%)]';
+  const tooltipClass = 'min-w-48 rounded-sm border border-border-strong bg-surface px-2 py-1.5 text-xs tabular-nums shadow-sm';
 
   if (point.state === 'gap') {
     const text = GAP_TEXT[point.position ?? 'interior'];
@@ -68,7 +67,7 @@ function PointTooltip({
     return (
       <div className={tooltipClass}>
         {title}
-        <div className="mt-[2px] flex justify-between gap-3">
+        <div className="mt-0.5 flex justify-between gap-3">
           <span>Calls</span>
           <strong>{formatCount(point.calls ?? 0)}</strong>
         </div>
@@ -79,7 +78,7 @@ function PointTooltip({
   return (
     <div className={tooltipClass}>
       {title}
-      <div className="mt-[2px] flex justify-between gap-3">
+      <div className="mt-0.5 flex justify-between gap-3">
         <span>Mean time</span>
         <strong>{point.meanMs === null ? '– (no calls)' : preciseDuration(point.meanMs)}</strong>
       </div>
@@ -135,9 +134,9 @@ export function HistoryCharts({ history }: { history: StatementHistory }) {
   const cursor = { stroke: CURSOR, strokeWidth: 1 };
 
   return (
-    <div className="grid gap-[6px]">
-      <figure className="m-0 min-w-0">
-        <figcaption className="m-0 text-[12px] text-text-muted">Mean execution time per interval</figcaption>
+    <div className="grid gap-1.5">
+      <figure className="min-w-0">
+        <figcaption className="text-xs text-text-muted">Mean execution time per interval</figcaption>
         <div role="img" aria-label="Scatter chart of the mean execution time per collection interval. Hover for exact values.">
           <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
             <LineChart data={points} syncId={SYNC_ID} margin={MARGIN}>
@@ -159,11 +158,11 @@ export function HistoryCharts({ history }: { history: StatementHistory }) {
             </LineChart>
           </ResponsiveContainer>
         </div>
-        {!hasLatency && <p className="m-0 mt-[2px] text-[11px] text-text-muted">The statement had no calls in any collected interval of this window.</p>}
+        {!hasLatency && <p className="mt-0.5 text-xs text-text-muted">The statement had no calls in any collected interval of this window.</p>}
       </figure>
 
-      <figure className="m-0 min-w-0">
-        <figcaption className="m-0 text-[12px] text-text-muted">Calls per interval</figcaption>
+      <figure className="min-w-0">
+        <figcaption className="text-xs text-text-muted">Calls per interval</figcaption>
         <div role="img" aria-label="Bar chart of the number of calls per collection interval. Hover for exact values.">
           <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
             <BarChart data={points} syncId={SYNC_ID} margin={MARGIN} barCategoryGap="20%">
@@ -179,15 +178,16 @@ export function HistoryCharts({ history }: { history: StatementHistory }) {
       </figure>
 
       {hasMissing && (
-        <p className="m-0 text-[11px] text-text-muted">
-          <span className="mr-[2px] inline-block h-[10px] w-[10px] align-[-1px] border border-[#d9c595] bg-[#f3e7cc]" aria-hidden="true" /> Shaded: no collection covers this time (no collected data, or missing
-          collection coverage), not zero calls.
+        <p className="flex items-center gap-1 text-xs text-text-muted">
+          {/* Swatch filled with the chart's own constant, so the legend always matches the shading. */}
+          <span className="size-2.5 flex-none border border-border-strong" style={{ backgroundColor: GAP_FILL }} aria-hidden="true" />
+          Shaded: no collection covers this time (no collected data, or missing collection coverage), not zero calls.
         </p>
       )}
       {hasTrailing && (
-        <p className="m-0 text-[11px] text-text-muted">
-          <span className="mr-[2px] inline-block h-[10px] w-[10px] align-[-1px] border border-[#c4ceda] bg-[#e6ebf1]" aria-hidden="true" /> After the latest collection: not yet covered,
-          not necessarily a failure.
+        <p className="flex items-center gap-1 text-xs text-text-muted">
+          <span className="size-2.5 flex-none border border-border-strong" style={{ backgroundColor: PENDING_FILL }} aria-hidden="true" />
+          After the latest collection: not yet covered, not necessarily a failure.
         </p>
       )}
     </div>

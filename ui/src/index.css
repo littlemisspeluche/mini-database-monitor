@@ -1,38 +1,24 @@
-@import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities);
+@import "tailwindcss";
 
-:root {
-  --bg: #eef1f5;
-  --surface: #ffffff;
-  --header: #f4f6f9;
-  --hover: #f1f5f9;
-  --selected: #e6eef7;
-  --border: #d7dde4;
-  --border-strong: #b9c2cc;
-  --text: #1f2933;
-  --text-muted: #667483;
-  --accent: #4a6f94;
-  --bar-solid: #7f9bb8;
-  color-scheme: light;
-}
-
-@theme inline {
-  --color-surface: var(--surface);
-  --color-header: var(--header);
-  --color-hover: var(--hover);
-  --color-selected: var(--selected);
-  --color-border: var(--border);
-  --color-border-strong: var(--border-strong);
-  --color-text: var(--text);
-  --color-text-muted: var(--text-muted);
-  --color-accent: var(--accent);
-  --color-bar-solid: var(--bar-solid);
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+/* The page palette (also used by the chart colors in HistoryCharts.tsx). */
+@theme {
+  --color-bg: #eef1f5;
+  --color-surface: #ffffff;
+  --color-header: #f4f6f9;
+  --color-hover: #f1f5f9;
+  --color-selected: #e6eef7;
+  --color-border: #d7dde4;
+  --color-border-strong: #b9c2cc;
+  --color-text: #1f2933;
+  --color-text-muted: #667483;
+  --color-accent: #4a6f94;
+  --color-bar-solid: #7f9bb8;
 }
 
 @layer base {
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; }
-  button { font: inherit; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  /* One visible keyboard focus ring for every focusable element; elements adjust only the offset. */
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
 }

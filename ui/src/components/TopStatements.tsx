@@ -38,12 +38,12 @@ export function TopStatements({ metric, minutes, onMinutesChange, onMetricChange
   return (
     <>
       <div className="mb-2 flex items-baseline justify-between gap-3">
-        <h2 className="m-0 text-[14px] font-semibold">
+        <h2 className="text-sm font-semibold">
           Top {TOP_STATEMENTS_LIMIT} queries · Last {minutes} minutes
         </h2>
         <div className="flex items-baseline gap-6">
           <WindowSelector minutes={minutes} onChange={onMinutesChange} />
-          <span className="text-[12px] text-text-muted" aria-live="polite">
+          <span className="text-xs text-text-muted" aria-live="polite">
             {isFetching && !isPending && !error ? 'Updating…' : `Ranked by ${METRIC_LABEL[metric].toLowerCase()}`}
           </span>
         </div>

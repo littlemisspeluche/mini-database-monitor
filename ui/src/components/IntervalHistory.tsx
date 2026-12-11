@@ -68,7 +68,7 @@ export function IntervalHistory({
         error={error}
         dataUpdatedAt={dataUpdatedAt}
       />
-      <p className="m-0 mb-1 text-[12px] text-text-muted">
+      <p className="mb-1 text-xs text-text-muted">
         {data.intervals.length} intervals: {active} with calls, {data.intervals.length - active} with no calls
         {interiorGaps > 0 ? `, ${interiorGaps} gap${interiorGaps > 1 ? 's' : ''} in the collection` : ''}.
         {' '}Latest collection {data.latestCollectedAt === null ? '–' : formatClockTime(data.latestCollectedAt)}.

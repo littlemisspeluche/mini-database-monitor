@@ -35,9 +35,12 @@ interface Props {
   renderDetail: (row: TopStatement) => ReactNode;
 }
 
-const COLUMN_WIDTH: Record<Metric, string> = { total: 'w-[150px]', mean: 'w-[120px]', calls: 'w-[100px]' };
-const cellClass = 'border-b border-r border-border px-[10px] py-[5px] align-top last:border-r-0 group-last:border-b-0';
-const skelClass = 'block h-[10px] rounded-[1px] bg-[#e3e8ee] animate-[pulse_1.4s_ease-in-out_infinite] motion-reduce:animate-none';
+const COLUMN_WIDTH: Record<Metric, string> = { total: 'w-36', mean: 'w-30', calls: 'w-24' };
+const headerClass = 'whitespace-nowrap border-b border-r border-b-border-strong border-r-border bg-header text-left font-semibold';
+const cellClass = 'border-b border-r border-border px-2.5 py-1 align-top last:border-r-0 group-last:border-b-0';
+const skelClass = 'block h-2.5 rounded-xs bg-border motion-safe:animate-pulse';
+// The open row's accent bar: an inset shadow, so it takes no layout space (a border would shift the cell content).
+const accentBar = 'shadow-[inset_3px_0_0_var(--color-accent)]';
 const SKELETON_ROWS = 8;
 const NO_ROWS: TopStatement[] = [];
 const rowButtonId = (statementId: number) => `row-button-${statementId}`;
@@ -66,7 +69,7 @@ export function TopStatementsTable({ metric, minutes, onMetricChange, content, e
             <button
               type="button"
               id={rowButtonId(row.original.statement_id)}
-              className="flex w-full cursor-pointer appearance-none items-start gap-[6px] border-0 bg-transparent p-0 text-left text-inherit focus-visible:outline-offset-2"
+              className="flex w-full cursor-pointer items-start gap-1.5 text-left focus-visible:outline-offset-2"
               aria-expanded={expanded}
               aria-controls={expanded ? detailId(row.original.statement_id) : undefined}
               onClick={(event) => {
@@ -74,7 +77,7 @@ export function TopStatementsTable({ metric, minutes, onMetricChange, content, e
                 row.toggleExpanded();
               }}
             >
-              <span className="w-[10px] flex-none pt-[1px] text-[11px] text-text-muted" aria-hidden="true">{expanded ? '▾' : '▸'}</span>
+              <span className="w-2.5 flex-none text-xs text-text-muted" aria-hidden="true">{expanded ? '▾' : '▸'}</span>
               <span className="min-w-0 flex-1">
                 {sql === null ? <span className="text-text-muted">(SQL text not available)</span> : <SqlText sql={sql} clamp />}
               </span>
@@ -87,9 +90,9 @@ export function TopStatementsTable({ metric, minutes, onMetricChange, content, e
         header: METRIC_LABEL.total,
         accessorKey: 'total_exec_time_ms',
         cell: ({ row }) => (
-          <div className="flex flex-col items-end gap-[3px]">
+          <div className="flex flex-col items-end gap-1">
             <DurationValue ms={row.original.total_exec_time_ms} />
-            <div className="h-[3px] w-full" aria-hidden="true">
+            <div className="h-1 w-full" aria-hidden="true">
               <div className="h-full bg-bar-solid" style={{ width: `${maxTotal > 0 ? (row.original.total_exec_time_ms / maxTotal) * 100 : 0}%` }} />
             </div>
           </div>
@@ -144,13 +147,13 @@ export function TopStatementsTable({ metric, minutes, onMetricChange, content, e
   });
 
   return (
-    <div className="overflow-x-auto rounded-[2px] border border-border bg-surface">
+    <div className="overflow-x-auto rounded-sm border border-border bg-surface">
       {content.kind === 'loading' && (
         <p className="sr-only" role="status">
           Loading top queries…
         </p>
       )}
-      <table className="w-full min-w-[640px] table-fixed border-collapse text-[13px]" aria-busy={content.kind === 'loading'}>
+      <table className="w-full min-w-160 table-fixed" aria-busy={content.kind === 'loading'}>
         <caption className="sr-only">
           Top queries ranked by {METRIC_LABEL[metric].toLowerCase()}, highest first
         </caption>
@@ -161,11 +164,7 @@ export function TopStatementsTable({ metric, minutes, onMetricChange, content, e
                 const id = header.column.id;
                 if (!header.column.getCanSort()) {
                   return (
-                    <th
-                      key={id}
-                      scope="col"
-                      className="whitespace-nowrap border-b border-r border-b-border-strong border-r-border bg-header px-[10px] py-[6px] text-left align-middle font-semibold"
-                    >
+                    <th key={id} scope="col" className={`${headerClass} px-2.5 py-1.5 align-middle`}>
                       {flexRender(header.column.columnDef.header, header.getContext())}
                     </th>
                   );
@@ -176,17 +175,17 @@ export function TopStatementsTable({ metric, minutes, onMetricChange, content, e
                   <th
                     key={id}
                     scope="col"
-                    className={`${COLUMN_WIDTH[m]} whitespace-nowrap border-b border-r border-b-border-strong border-r-border bg-header p-0 text-left align-top font-semibold last:border-r-0`}
+                    className={`${headerClass} ${COLUMN_WIDTH[m]} align-top last:border-r-0`}
                     aria-sort={active ? 'descending' : 'none'}
                   >
                     <button
                       type="button"
-                      className="flex w-full cursor-pointer appearance-none items-center justify-end gap-[6px] border-0 bg-transparent px-[10px] py-[6px] font-semibold text-text hover:bg-[#e8edf3] focus-visible:-outline-offset-2"
+                      className="flex w-full cursor-pointer items-center justify-end gap-1.5 px-2.5 py-1.5 font-semibold hover:bg-selected focus-visible:-outline-offset-2"
                       title={`Rank by ${METRIC_LABEL[m].toLowerCase()}, highest first`}
                       onClick={() => header.column.toggleSorting(true)}
                     >
                       <span>{flexRender(header.column.columnDef.header, header.getContext())}</span>
-                      <span className={`text-[9px] ${active ? 'text-accent' : 'text-border-strong'}`} aria-hidden="true">{active ? '▼' : '▽'}</span>
+                      <span className={`text-xs ${active ? 'text-accent' : 'text-border-strong'}`} aria-hidden="true">{active ? '▼' : '▽'}</span>
                     </button>
                   </th>
                 );
@@ -208,7 +207,7 @@ export function TopStatementsTable({ metric, minutes, onMetricChange, content, e
                       <td
                         key={cell.id}
                         className={`${cellClass} ${cell.column.id === 'query' ? '' : 'text-right tabular-nums'} ${
-                          open && cell.column.id === 'query' ? 'shadow-[inset_3px_0_0_var(--accent)]' : ''
+                          open && cell.column.id === 'query' ? accentBar : ''
                         }`}
                       >
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -220,7 +219,7 @@ export function TopStatementsTable({ metric, minutes, onMetricChange, content, e
                       <td
                         colSpan={columns.length}
                         id={detailId(row.original.statement_id)}
-                        className="border-b border-border-strong px-3 pt-2 pb-[10px] align-top shadow-[inset_3px_0_0_var(--accent)] group-last:border-b-0"
+                        className={`border-b border-border-strong px-3 pt-2 pb-2.5 align-top group-last:border-b-0 ${accentBar}`}
                       >
                         {renderDetail(row.original)}
                       </td>

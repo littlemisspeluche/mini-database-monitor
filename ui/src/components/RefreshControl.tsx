@@ -17,7 +17,7 @@ export function RefreshControl({ dataUpdatedAt, onRefresh, autoRefresh, onAutoRe
     <div className="flex items-center gap-3">
       {dataUpdatedAt > 0 && (
         <span
-          className="text-[12px] tabular-nums text-text-muted"
+          className="text-xs tabular-nums text-text-muted"
           title="When this page last received this ranking from the API. It is not the time of the last collection."
         >
           Last successful fetch: <time className="text-text" dateTime={new Date(dataUpdatedAt).toISOString()}>{formatClockTime(dataUpdatedAt)}</time>
@@ -27,7 +27,7 @@ export function RefreshControl({ dataUpdatedAt, onRefresh, autoRefresh, onAutoRe
         type="button"
         role="switch"
         aria-checked={autoRefresh}
-        className={`cursor-pointer rounded-[2px] border px-[10px] py-1 text-[12px] focus-visible:outline-offset-2 ${
+        className={`cursor-pointer rounded-sm border px-2.5 py-1 text-xs focus-visible:outline-offset-2 ${
           autoRefresh
             ? 'border-accent bg-selected font-semibold text-accent'
             : 'border-border-strong bg-surface text-text hover:bg-hover'
@@ -39,7 +39,7 @@ export function RefreshControl({ dataUpdatedAt, onRefresh, autoRefresh, onAutoRe
       </button>
       <button
         type="button"
-        className="cursor-pointer rounded-[2px] border border-accent bg-surface px-[14px] py-[5px] font-semibold text-accent hover:bg-hover focus-visible:outline-offset-2"
+        className="cursor-pointer rounded-sm border border-accent bg-surface px-3.5 py-1 font-semibold text-accent hover:bg-hover focus-visible:outline-offset-2"
         onClick={onRefresh}
       >
         Refresh
