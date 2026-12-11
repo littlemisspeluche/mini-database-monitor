@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.Properties;
 import java.util.Set;
 
@@ -101,7 +102,21 @@ public record JdbcSettings(String url, String user, String password) {
         props.setProperty("connectTimeout", "10"); // seconds, TCP connect
         props.setProperty("socketTimeout", "30"); // seconds, any single read from the server
         props.setProperty("tcpKeepAlive", "true");
-        return DriverManager.getConnection(url, props);
+        Connection connection = DriverManager.getConnection(url, props);
+        // pgJDBC skips SET extra_float_digits on PostgreSQL 12+, assuming the PG 12+ default (1, exact round-trip).
+        // When the server or pooler overrides extra_float_digits to 0, text-format float8 reads (before prepareThreshold)
+        // differ from binary float8 reads (after prepareThreshold) by 1-2 ULPs, risking false counter-reset detection.
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("SET extra_float_digits = 3");
+            return connection;
+        } catch (SQLException | RuntimeException e) {
+            try {
+                connection.close();
+            } catch (SQLException closeFailure) {
+                e.addSuppressed(closeFailure);
+            }
+            throw e;
+        }
     }
 
     /** Percent-decoding. URLDecoder turns '+' into a space (form encoding), so protect '+' first. */
