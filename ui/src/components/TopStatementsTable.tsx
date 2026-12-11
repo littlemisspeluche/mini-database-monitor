@@ -126,7 +126,7 @@ export function TopStatementsTable({ metric, minutes, onMetricChange, content, e
   const expanded: ExpandedState = expandedId === null ? {} : { [expandedId]: true };
   const onExpandedStateChange: OnChangeFn<ExpandedState> = (updater) => {
     const next = typeof updater === 'function' ? updater(expanded) : updater;
-    if (next === true) return;
+    if (next === true) return; // `true` means "expand all", which this table never offers
     const opened = Object.keys(next).find((id) => next[id] && id !== String(expandedId));
     onExpandedChange(opened === undefined ? null : Number(opened));
   };

@@ -8,9 +8,9 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * These tests cover only the preparation step ({@code activeRows}): which statements are selected
- * and what they carry. The SQL, the transaction and its atomicity need a real database and are
- * verified manually (steps 16 and 17).
+ * These tests cover only delta selection ({@code activeRows}): which statements are stored and what
+ * they carry. Executing the SQL and the transaction behavior (commit, rollback, atomicity) need
+ * database integration tests, which are not included.
  */
 class IntervalWriterTest {
     private static final StatementKey ACTIVE = new StatementKey(10, 5, 9_223_372_036_854_775_807L, true);

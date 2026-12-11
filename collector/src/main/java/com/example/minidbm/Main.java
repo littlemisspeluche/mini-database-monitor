@@ -49,7 +49,6 @@ public class Main {
                         System.err.println("Warning: IGNORED_ROLES names no existing role for " + unknown
                                 + ": nothing is ignored for them (check the spelling)");
                     }
-                    // Starts empty in every session, so a new connection always starts with a fresh baseline.
                     SnapshotReader.Result previous = null; // the whole last snapshot stays in memory
                     for (int poll = 1; ; poll++) {
                         operation = "reading pg_stat_statements";
@@ -79,7 +78,8 @@ public class Main {
                                     previous.takenAt(), result.takenAt(), stored);
                         }
                         previous = result; // replaced only after the interval was persisted
-                        Thread.sleep(config.pollIntervalSeconds() * 1000L); // fixed delay between polls
+                        // Fixed delay, not a fixed rate: a slow read or write can never make two polls overlap.
+                        Thread.sleep(config.pollIntervalSeconds() * 1000L);
                     }
                 } catch (SQLException e) {
                     if (!isTransient(e)) {
@@ -112,6 +112,7 @@ public class Main {
         if (state != null && (state.startsWith("08") || TRANSIENT_STATES.contains(state))) {
             return true;
         }
+        // pgJDBC reports these through the SQLSTATE above; the JDBC exception types are only a fallback.
         return e instanceof SQLTransientException || e instanceof SQLRecoverableException;
     }
 }

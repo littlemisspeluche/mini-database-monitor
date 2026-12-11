@@ -2,9 +2,9 @@
 -- Run after collector/sql/monitoring-schema.sql, as the project's admin role (postgres on Supabase).
 -- ADMIN_DATABASE_URL is the admin connection string; DATABASE_URL is reserved for the collector's own login:
 --   psql "$ADMIN_DATABASE_URL" -v ON_ERROR_STOP=1 -f collector/sql/monitoring-functions.sql
--- Safe to run again: it drops and recreates the function (its result columns changed, which CREATE OR REPLACE cannot
--- do) and grants EXECUTE again, all in one transaction, so the function is never left missing or without permissions.
--- Replaces the earlier fixed view monitoring.top_statements_15m.
+-- Safe to run again: it drops and recreates the function (CREATE OR REPLACE cannot change a function's result
+-- columns) and grants EXECUTE again, all in one transaction, so the function is never left missing or without
+-- permissions.
 --
 -- monitoring.top_statements(window_minutes): the top statements over the last 5, 15 or 60 minutes.
 -- The window is the intervals that ENDED in [window_start, window_end] (so it is interval-granular), where
@@ -33,7 +33,6 @@
 -- SECURITY INVOKER: runs with the caller's rights (anon has SELECT on the tables only), not the owner's.
 BEGIN;
 
-DROP VIEW IF EXISTS monitoring.top_statements_15m;
 DROP FUNCTION IF EXISTS monitoring.top_statements(integer);
 
 CREATE FUNCTION monitoring.top_statements(window_minutes integer)
@@ -86,5 +85,5 @@ GRANT EXECUTE ON FUNCTION monitoring.top_statements(integer) TO anon, authentica
 
 COMMIT;
 
--- Make PostgREST (the Data API) notice the new result columns at once.
+-- Make PostgREST (the Data API) reload its schema cache, so the recreated function is callable at once.
 NOTIFY pgrst, 'reload schema';

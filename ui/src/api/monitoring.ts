@@ -87,7 +87,7 @@ async function fetchAllRows<T>(
       throw new Error('The API did not return the exact row count, so the history cannot be checked for completeness.');
     }
     total = count;
-    if (!data || data.length === 0) break;
+    if (!data || data.length === 0) break; // no progress: stop instead of looping, and report the shortfall below
     rows.push(...data);
   } while (rows.length < total);
   if (rows.length < total) {

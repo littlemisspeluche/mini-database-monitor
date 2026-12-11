@@ -81,7 +81,10 @@ const toChartPoint = (item: IntervalPoint | Gap): ChartPoint =>
  * bounded by the window and the collection watermark (see fetchStatementHistory), so nothing after it is assumed.
  */
 export function buildHistory({ windowStart, windowEnd, collections, deltas }: HistoryResponse): StatementHistory {
+  // Joined by the exact timestamp text: statement_delta.collected_at references collection.collected_at, and the API
+  // formats both identically.
   const deltaByTime = new Map(deltas.map((delta) => [delta.collected_at, delta]));
+  // Gap detection walks the intervals in time order, so do not depend on the response order.
   const ordered = [...collections].sort((a, b) => Date.parse(a.collected_at) - Date.parse(b.collected_at));
 
   const timeline: (IntervalPoint | Gap)[] = [];

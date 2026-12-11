@@ -36,6 +36,8 @@ public final class DeltaCalculator {
 
     private static boolean wasReset(StatementStats before, StatementStats after) {
         // stats_since is compared only when both values are known; otherwise only the counters decide.
+        // The exact double comparison relies on full-precision float8 reads (see JdbcSettings.connect()):
+        // a value read 1 ULP lower than before would look like a reset.
         boolean sinceChanged = before.statsSince() != null
                 && after.statsSince() != null
                 && !after.statsSince().equals(before.statsSince());

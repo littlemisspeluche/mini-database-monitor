@@ -84,6 +84,8 @@ public final class IntervalWriter {
                 Array topLevels = booleans(connection, arrays, rows);
                 upsertStatements(connection, rows, arrays, userIds, dbIds, queryIds, topLevels);
                 int inserted = insertDeltas(connection, collectedAt, rows, arrays, userIds, dbIds, queryIds, topLevels);
+                // Each delta joins a statement upserted just above, so a shortfall means a lost delta: fail the
+                // whole interval rather than commit it incomplete.
                 if (inserted != rows.size()) {
                     throw new SQLException("Expected " + rows.size() + " delta rows, wrote " + inserted, "XX000");
                 }

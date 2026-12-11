@@ -10,7 +10,9 @@
 --   * A `collection` row = one SUCCESSFUL polling interval. With no `statement_delta` rows it means
 --     "the collector ran and nothing was active". Time that no [interval_start, collected_at]
 --     covers is MISSING (collector down or an interval failed). These are different things.
---   * `mean_exec_time_ms` is NULL when there are no calls.
+--   * Every persisted interval has a `collection` row, but `statement_delta` rows are stored only for statements
+--     with calls > 0 in that interval. No delta row for a statement means it had no calls then, so every stored
+--     `mean_exec_time_ms` has a value.
 --   * To aggregate over a time window, use the WEIGHTED mean: sum(total_exec_time_ms) / sum(calls).
 --     Never average the per-interval means.
 --   * 64-bit query ids lose precision in JavaScript. Join on `statement.id`, display
@@ -43,6 +45,7 @@ CREATE TABLE IF NOT EXISTS monitoring.statement_delta (
   statement_id       bigint           NOT NULL REFERENCES monitoring.statement,
   calls              bigint           NOT NULL CHECK (calls > 0),
   total_exec_time_ms double precision NOT NULL CHECK (total_exec_time_ms >= 0),
+  -- The CASE only guards the division; the CHECK above already guarantees calls > 0.
   mean_exec_time_ms  double precision GENERATED ALWAYS AS
                        (CASE WHEN calls > 0 THEN total_exec_time_ms / calls END) STORED,
   PRIMARY KEY (collected_at, statement_id)

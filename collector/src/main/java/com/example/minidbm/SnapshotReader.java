@@ -110,7 +110,7 @@ public final class SnapshotReader {
         } finally {
             free(ignored);
         }
-        if (takenAt == null) {
+        if (takenAt == null) { // the LEFT JOIN always returns the timestamp row, so this is never a normal state
             throw new SQLException("Snapshot query returned no rows", "02000");
         }
         return new Result(takenAt, statements, queryTexts, skippedNullQueryId);

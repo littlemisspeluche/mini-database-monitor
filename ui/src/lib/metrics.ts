@@ -11,7 +11,7 @@ export const METRIC_LABEL: Record<Metric, string> = {
   calls: 'Calls',
 };
 
-/** The column of the view that each metric ranks by. */
+/** The `monitoring.top_statements` result column that each metric ranks by. */
 export const METRIC_COLUMN: Record<Metric, keyof TopStatement> = {
   total: 'total_exec_time_ms',
   mean: 'mean_exec_time_ms',
